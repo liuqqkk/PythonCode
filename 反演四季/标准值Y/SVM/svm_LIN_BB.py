@@ -1,0 +1,61 @@
+import numpy as np
+import pandas as pd
+from sklearn.preprocessing import StandardScaler
+from sklearn.svm import SVR
+from sklearn.metrics import r2_score, mean_squared_error, mean_absolute_error
+import matplotlib.pyplot as plt
+from joblib import dump
+
+# 加载数据
+data = pd.read_excel(r'D:\PyCharm 2023.3.4\代码\pythonProject\代码\反演四季\XY处理\BBY\LIN_BB_Y.xlsx')
+
+# 分离特征和目标变量
+X = data.iloc[:, 1:]  # 所有行，除了第一列的数据
+y = data.iloc[:, 0]  # 第一列的数据
+
+X.columns = X.columns.astype(str)
+
+# 标准化处理
+scaler = StandardScaler()
+X_scaled = scaler.fit_transform(X)  # 使用全部数据进行标准化
+
+# 拟合回归模型
+svr_lin = SVR(kernel="linear", C=100, gamma='auto')
+
+# 在全部数据上训练模型
+svr_lin.fit(X_scaled, y)
+
+# 进行反演预测
+y_pred_lin = svr_lin.predict(X_scaled)
+
+
+# 计算评估指标
+def evaluate_model(y_true, y_pred):
+    r2 = r2_score(y_true, y_pred)
+    rmse = np.sqrt(mean_squared_error(y_true, y_pred))
+    mae = mean_absolute_error(y_true, y_pred)
+    return r2, rmse, mae
+
+
+r2_lin, rmse_lin, mae_lin = evaluate_model(y, y_pred_lin)
+
+
+print(f"Linear Kernel R^2: {r2_lin:.3f}, RMSE: {rmse_lin:.3f}, MAE: {mae_lin:.3f}")
+
+# 保存模型和标准化对象
+dump(svr_lin, 'svr_lin_BB.joblib')
+dump(scaler, 'scaler_lin_BB.joblib')
+
+print("模型和标准化对象保存成功。")
+
+plt.tight_layout()
+plt.show()
+
+# 保存反演预测结果
+inversion_results_LIN = pd.DataFrame({
+    'DOH': y,
+    'LIN': y_pred_lin,
+})
+
+inversion_results_LIN.to_excel(R'D:\PyCharm 2023.3.4\代码\pythonProject\代码\反演四季\XY处理\BBYP\LIN_BB_YP.xlsx', index=False)
+print("反演结果已保存到 ARGO_AS_XP.xlsx")

@@ -1,0 +1,74 @@
+import pandas as pd
+import numpy as np
+import xgboost as xgb
+from xgboost import plot_importance
+import matplotlib.pyplot as plt
+from sklearn.metrics import mean_squared_error, r2_score, mean_absolute_error
+from joblib import dump
+
+# 导入数据集
+data = pd.read_csv('D:/PyCharm 2023.3.4/代码/pythonProject/.venv/代码/论文New/ARGO.csv')  # 确保替换为您数据的实际路径
+
+# 获取总样本数并计算分界点索引
+total_samples = len(data)
+split_index = int(0.8 * total_samples)
+
+# 手动划分训练集和测试集
+train_data = data.iloc[:split_index, :]
+test_data = data.iloc[split_index:, :]
+
+# 分离特征和目标
+X_train = train_data.iloc[:, 1:]
+y_train = train_data.iloc[:, 0]
+X_test = test_data.iloc[:, 1:]
+y_test = test_data.iloc[:, 0]
+
+model = xgb.XGBRegressor(
+    max_depth=5,  # 每一棵树最大深度，默认6；
+    learning_rate=0.05,  # 学习率，每棵树的预测结果都要乘以这个学习率，默认0.3；
+    n_estimators=1000,  # 使用多少棵树来拟合，也可以理解为多少次迭代。默认100；
+    objective='reg:squarederror',
+    booster='gbtree',  # 有两种模型可以选择gbtree和gblinear。gbtree使用基于树的模型
+    gamma=0,  # 叶节点上进行进一步分裂所需的最小"损失减少"。默认0；
+    min_child_weight=1,  # 可以理解为叶子节点最小样本数，默认1；
+    subsample=0.5,  # 可以理解为叶子节点最小样本数，默认1；取值范围(0, 1]
+    colsample_bytree=1,  # 每次拟合一棵树之前，决定使用多少个特征，参数默认1，取值范围(0, 1]。
+    reg_alpha=1,  # 默认为0，控制模型复杂程度的权重值的 L1 正则项参数，参数值越大，模型越不容易过拟合。
+    reg_lambda=1,  # 默认为1，控制模型复杂度的权重值的L2正则化项参数，参数越大，模型越不容易过拟合。
+    random_state=0  # 随机种子
+)
+
+# 训练模型，移除 eval_metric
+model.fit(X_train, y_train, eval_set=[(X_train, y_train), (X_test, y_test)], verbose=50, early_stopping_rounds=20)
+
+# 对测试集进行预测
+predictions = model.predict(X_test)
+
+# 计算 MSE、RMSE、MAE 和 R²
+mse = mean_squared_error(y_test, predictions)
+rmse = np.sqrt(mse)
+mae = mean_absolute_error(y_test, predictions)
+r2 = r2_score(y_test, predictions)
+
+print('MSE:', mse)
+print('RMSE:', rmse)
+print('MAE:', mae)
+print('R²:', r2)
+
+# 显示重要特征
+plot_importance(model)
+plt.show()
+
+# 绘制真实值和预测值对比
+plt.figure(figsize=(10, 5))
+plt.plot(y_test.reset_index(drop=True), label='Actual')
+plt.plot(predictions, label='Predicted')
+plt.title('Actual vs Predicted Values')
+plt.xlabel('Sample Index')
+plt.ylabel('Target Variable')
+plt.legend()
+plt.show()
+
+# 保存模型
+dump(model, 'xgboost.joblib')
+print("模型保存成功。")
